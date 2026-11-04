@@ -132,6 +132,23 @@ See <https://typst.app/docs/reference/visualize/image/> for details."
   :type '(alist :key-type (string :tag "Type")
                 :value-type (regexp :tag "Path")))
 
+(defconst org-typst--length-re
+  (rx string-start
+      (optional (any "+-"))
+      (+ digit)
+      (optional (any ".") (+ digit))
+      (or "pt" "mm" "cm" "in" "em" "%")
+      string-end)
+  "Regexp matching a Typst length or relative length.
+
+It accepts a number followed by an absolute unit (e.g. `8cm', `12pt') or
+a percent sign (e.g. `80%'), which are the values Typst accepts for the
+`width' and `height' arguments of `image'.  Ratios and other units (like
+`px') are not valid Typst lengths and are therefore rejected.
+
+See <https://typst.app/docs/reference/types/length> and
+<https://typst.app/docs/reference/types/relative> for details.")
+
 (defcustom org-typst-from-latex-fragment #'org-typst-from-latex-with-naive
   "Defines the way the Typst transforms LaTeX fragments into Typst code.
 
@@ -428,11 +445,7 @@ will result in `ox-typst' to apply the colors to the code block."
                (org-export-get-reference target info))))))
     (cond
      ((org-export-inline-image-p link org-typst-inline-image-rules)
-      (org-typst--figure (format
-                          "#image(%s)"
-                          (org-typst--as-typst-path
-                           (org-element-property
-                            :path (org-export-link-localise link))))
+      (org-typst--figure (org-typst--image link)
                          link
                          info))
      ((equal (org-element-property :type link) "radio")
@@ -868,6 +881,57 @@ during compilation.  See `org-typst--common-paths' for the further details."
       (let ((idx (length org-typst--file-paths)))
         (push (list (format "file-%s" idx) file-path) org-typst--file-paths)
         (format "sys.inputs.file-%s" idx)))))
+
+(defun org-typst--image-attributes (link)
+  "Return the `attr_typst' attributes affiliated with inline image LINK.
+
+Attributes are read from the element surrounding the link, like the other
+Org back-ends do, since `#+ATTR_TYPST:' is affiliated with the paragraph
+containing the image.  As a fallback, the attributes of the link itself
+are used."
+  (let ((parent (org-element-parent-element link)))
+    (or (org-export-read-attribute :attr_typst parent)
+        (org-export-read-attribute :attr_typst link))))
+
+(defun org-typst--image-size-argument (attributes key)
+  "Return the Typst named argument for image size KEY in ATTRIBUTES.
+
+KEY is either `:width' or `:height'.  Its value is inserted as code into
+the Typst output, so it has to be a Typst length or relative length (see
+`org-typst--length-re').  Values of any other form are ignored, as they
+would produce a broken Typst document."
+  (when-let* ((value (plist-get attributes key))
+              ((let ((case-fold-search nil))
+                 (string-match-p org-typst--length-re value))))
+    (format "%s: %s"
+            (substring (symbol-name key) 1)
+            value)))
+
+(defun org-typst--image (link)
+  "Return the Typst code for the inline image LINK.
+
+The size of the image can be controlled through the `#+ATTR_TYPST:'
+affiliated keyword, which accepts the `:width' and `:height'
+attributes:
+
+  #+ATTR_TYPST: :width 8cm :height 6cm
+  [[file:my-image.png]]
+
+Both attributes accept every Typst length (e.g. `8cm') and relative
+length (e.g. `80%').  See `org-typst--length-re' for the exact formats."
+  (let* ((attributes (org-typst--image-attributes link))
+         (arguments (delq nil
+                          (mapcar
+                           (lambda (key)
+                             (org-typst--image-size-argument attributes key))
+                           '(:width :height)))))
+    (format "#image(%s%s)"
+            (org-typst--as-typst-path
+             (org-element-property
+              :path (org-export-link-localise link)))
+            (if arguments
+                (concat ", " (string-join arguments ", "))
+              ""))))
 
 (defun org-typst--label (content item info)
   "Wrap ITEM and its CONTENT in a Typst label.

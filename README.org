@@ -76,6 +76,54 @@ Supported styles are listed [[https://typst.app/docs/reference/model/bibliograph
 =apa=) is stringified and put into the =bibliography= function as the
 style argument (like =bibliography("./test.bib", style: "apa")=).
 
+* Image Size
+
+The size of an inline image is controlled through the =#+ATTR_TYPST:=
+affiliated keyword, which accepts the =:width= and =:height= attributes.
+
+#+BEGIN_SRC org
+,#+ATTR_TYPST: :width 8cm :height 6cm
+[[file:./my-image.png]]
+#+END_SRC
+
+Both attributes are inserted as named arguments into the Typst =image=
+function (see [[https://typst.app/docs/reference/visualize/image/][image]]):
+
+#+BEGIN_SRC typst
+#figure([#image(sys.inputs.file-0, width: 8cm, height: 6cm)])
+#+END_SRC
+
+Every Typst length (like =8cm=, =12pt= or =2in=) and relative length
+(like =80%=) is accepted:
+
+#+BEGIN_SRC org
+,#+ATTR_TYPST: :width 90% :height 50%
+[[file:./my-image.png]]
+#+END_SRC
+
+Attributes are read from the element around the image, like the other Org
+back-ends do, so they combine with a caption, a reference and the
+=#+ATTR_ORG:=, =#+ATTR_HTML:= or =#+ATTR_LATEX:= lines of the same block.
+
+Values that are not valid Typst lengths (like the LaTeX =0.8\textwidth=)
+are ignored, as they would produce a broken Typst document.  This also
+applies to ratios (=0.8=) and units Typst does not know (=1024px=), even
+though other back-ends would understand them.
+
+** Keyword Placement
+
+The attribute keyword has to be in one uninterrupted block directly
+above the image.  Org stops collecting affiliated keywords at any line it
+does not recognize, and then re-parses the whole block as a paragraph,
+which silently discards the attributes.  If a tool inserts a keyword
+like =#+DOWNLOADED:= in between, move it above the block:
+
+#+BEGIN_SRC org
+,#+DOWNLOADED: screenshot @ 2026-10-30 22:41:57
+,#+ATTR_TYPST: :width 8cm :height 6cm
+[[file:./my-image.png]]
+#+END_SRC
+
 * Math
 
 Org-mode provides a built-in syntax for LaTeX math. However, Typst uses a
