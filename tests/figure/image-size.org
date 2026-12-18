@@ -1,0 +1,49 @@
+* Image Size
+
+The size of an inline image can be controlled through the `#+attr_typst:'
+affiliated keyword.  Its attributes end up as named arguments of the Typst
+`image` function.
+
+** Width and Height
+
+Both attributes accept every value Typst understands for `width` and `height`.
+
+#+attr_typst: :width 8cm :height 6cm
+[[file:./black.png]]
+
+** Width Only
+
+#+attr_typst: :width 5cm
+[[file:./black.png]]
+
+** Relative Sizes
+
+Instead of an absolute length, a percentage can be used.
+
+#+attr_typst: :width 90%
+[[file:./black.png]]
+
+#+attr_typst: :width 50% :height 12pt
+[[file:./black.png]]
+
+** Caption and Reference
+
+Size attributes are combined with a caption and a reference to the figure.
+
+#+NAME: sized-black
+#+CAPTION: Black rectangle resized to four centimeters.
+#+attr_typst: :width 4cm
+[[file:./black.png]]
+
+See [[sized-black]].
+
+** Unsupported Values
+
+Values that are neither a Typst length nor a relative length (like the LaTeX
+width below) are ignored.  Valid attributes next to an invalid one are kept.
+
+#+attr_typst: :width 0.8\textwidth
+[[file:./black.png]]
+
+#+attr_typst: :width 4cm :height 1024
+[[file:./black.png]]
